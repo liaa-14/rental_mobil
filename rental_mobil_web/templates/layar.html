@@ -8,7 +8,6 @@
   {% endif %}
 </header>
 <main class="layar" id="panel" aria-live="polite">{{ panel|safe }}</main>
-
 <script>
 const POLL_URL = "{{ url_for('layar_poll', t=t) }}";
 let lastV = {{ v }};
