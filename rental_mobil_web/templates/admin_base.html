@@ -10,7 +10,7 @@
     <a href="{{ url_for('statistik') }}" class="{{ 'aktif' if ep=='statistik' }}">Statistik</a>
     <a href="{{ url_for('admin_mobil') }}" class="{{ 'aktif' if ep=='admin_mobil' }}">Data Mobil</a>
     <a href="{{ url_for('admin_pelanggan') }}" class="{{ 'aktif' if ep=='admin_pelanggan' }}">Data Pelanggan</a>
-    <a href="{{ url_for('admin_layar') }}" class="{{ 'aktif' if ep=='admin_layar' }}">Layar Pelanggan</a>
+    <a href="{{ layar_url() }}">Layar Pelanggan</a>
     <a href="{{ url_for('client_mobil') }}">Lihat sisi pelanggan</a>
     <a class="keluar" href="{{ url_for('logout') }}">Keluar</a>
   </aside>

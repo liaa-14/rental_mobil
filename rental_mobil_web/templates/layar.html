@@ -1,8 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Layar Pelanggan{% endblock %}
 {% block body %}
-<header class="topbar noprint"><strong style="font-family:Sora;color:var(--lilac)">Rental Mobil</strong></header>
+<header class="topbar noprint" style="display:flex;justify-content:space-between;align-items:center">
+  <strong style="font-family:Sora;color:var(--lilac)">Rental Mobil</strong>
+  {% if session.get('admin') %}
+    <a href="{{ url_for('beranda') }}" class="btn sek kecil">&larr; Kembali ke Admin</a>
+  {% endif %}
+</header>
 <main class="layar" id="panel" aria-live="polite">{{ panel|safe }}</main>
+
 <script>
 const POLL_URL = "{{ url_for('layar_poll', t=t) }}";
 let lastV = {{ v }};
