@@ -198,7 +198,14 @@ def beranda():
     urut = request.args.get("urut", "dekat")
     order = {"dekat": "p.tgl_pengembalian ASC", "jauh": "p.tgl_pengembalian DESC",
              "baru": "p.tgl_order DESC, p.id_pemesanan DESC"}.get(urut, "p.tgl_pengembalian ASC")
-    rows = query(BASE_ORDER + " WHERE tk.id_detailTransak IS NULL ORDER BY " + order)
+    where = ["tk.id_detailTransak IS NULL"]
+    args = []
+    q = (request.args.get("q") or "").strip()
+    if q:
+        where.append("c.nama_cust LIKE %s")
+        args.append(f"%{q}%")
+        
+    rows = query(BASE_ORDER + " WHERE " + " AND ".join(where) + " ORDER BY " + order, args)
     ringkas = query("""SELECT
         (SELECT COUNT(*) FROM mobil WHERE id_statusMobil='SM001') AS tersedia,
         (SELECT COUNT(*) FROM mobil WHERE id_statusMobil='SM003') AS terpakai,

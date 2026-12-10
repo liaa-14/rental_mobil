@@ -16,6 +16,10 @@
     <option value="jauh" {{ 'selected' if urut=='jauh' }}>Pengembalian terjauh</option>
     <option value="baru" {{ 'selected' if urut=='baru' }}>Pesanan terbaru</option>
   </select></div>
+  <button>Cari</button>
+  {% if request.args.q %}
+  <a class="btn sek" href="{{ url_for('beranda', urut=urut) }}">Reset</a>
+  {% endif %}
 </form>
 <div class="scroll"><table>
 <tr><th>Kode</th><th>Pelanggan</th><th>Mobil</th><th>Pakai</th><th>Kembali</th><th>Total</th><th>Sudah dibayar</th><th>Status</th><th></th></tr>
