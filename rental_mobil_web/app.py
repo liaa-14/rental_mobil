@@ -467,6 +467,8 @@ def admin_mobil():
                                 (f["id_statusMobil"], f["id_kondisiMobil"], f["id_mobil"]))
                     pesan = "Data mobil diperbarui."
             con.commit()
+            with _lock:
+                LAYAR["v"] += 1
             flash(pesan, "ok")
         except pymysql.err.IntegrityError:
             con.rollback()
