@@ -5,7 +5,7 @@ block body %}
   style="display: flex; justify-content: space-between; align-items: center"
 >
   <strong style="font-family: Sora; color: var(--lilac)">Rental Mobil</strong>
-  {% if session.get('admin') %}
+  {% if dari_admin %}
   <a href="{{ url_for('beranda') }}" class="btn sek kecil"
     >&larr; Kembali ke Admin</a
   >

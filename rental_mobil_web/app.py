@@ -143,7 +143,7 @@ app.jinja_env.globals["is_qris"] = is_qris
 
 @app.context_processor
 def inject():
-    return {"layar_url": lambda: url_for("layar", t=TOKEN)}
+    return {"layar_url": lambda: url_for("layar", t=TOKEN, dari="admin")}
 
 # ------------------------------------------------------------------ auth admin
 def admin_required(f):
@@ -543,8 +543,12 @@ def kasir_terima(id_p):
 @app.route("/admin/layar")
 @admin_required
 def admin_layar():
-    return render_template("layar_admin.html", url=url_for("layar", t=TOKEN, _external=True),
-                           s=layar_snapshot())
+    return render_template(
+        "layar_admin.html",
+        url=url_for("layar", t=TOKEN, _external=True),
+        url_buka=url_for("layar", t=TOKEN, dari="admin"),
+        s=layar_snapshot(),
+    )
 
 
 @app.route("/admin/layar/qris", methods=["POST"])
@@ -620,7 +624,10 @@ def render_panel(s):
 def layar(t):
     cek_token(t)
     s = layar_snapshot()
-    return render_template("layar.html", t=t, v=s["v"], panel=render_panel(s))
+    dari_admin = bool(session.get("admin")) and request.args.get("dari") == "admin"
+    return render_template(
+        "layar.html", t=t, v=s["v"], panel=render_panel(s), dari_admin=dari_admin
+    )
 
 
 @app.route("/layar/<t>/poll")
