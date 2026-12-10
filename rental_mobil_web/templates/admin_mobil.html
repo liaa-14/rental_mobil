@@ -2,6 +2,20 @@
 {% block title %}Data Mobil{% endblock %}
 {% block isi %}
 <h1>Data mobil</h1>
+<form class="kartu" method="post" style="margin-bottom:1.2rem">
+  <input type="hidden" name="aksi" value="tambah">
+  <h2>Tambah mobil</h2>
+  <div class="baris">
+    <div><label for="merk_mobil">Merk</label><input id="merk_mobil" name="merk_mobil" required maxlength="50"></div>
+    <div><label for="tipe_mobil">Tipe</label><input id="tipe_mobil" name="tipe_mobil" required maxlength="50"></div>
+    <div><label for="warna">Warna</label><input id="warna" name="warna" required maxlength="30"></div>
+    <div><label for="no_plat">Nomor plat</label><input id="no_plat" name="no_plat" required maxlength="15"></div>
+    <div><label for="harga_sewa_hari">Harga sewa per hari (Rp)</label><input id="harga_sewa_hari" name="harga_sewa_hari" type="number" min="1" required></div>
+    <div><label for="id_kondisiMobil">Kondisi</label><select id="id_kondisiMobil" name="id_kondisiMobil" required>{% for k in kondisi %}<option value="{{ k.id_kondisiMobil }}">{{ k.kondisi_mbl }}</option>{% endfor %}</select></div>
+    <div><label for="id_statusMobil">Status</label><select id="id_statusMobil" name="id_statusMobil" required>{% for s in status %}<option value="{{ s.id_statusMobil }}">{{ s.status_mbl }}</option>{% endfor %}</select></div>
+  </div>
+  <p><button>Tambah mobil</button></p>
+</form>
 <form class="cari" method="get">
   <div class="f"><label for="kat">Cari berdasarkan</label>
     <select id="kat" name="kat">

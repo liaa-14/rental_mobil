@@ -6,8 +6,8 @@
   <button type="button" class="btn sek kecil" onclick="if(history.length>1)history.back();else location.href='{{ url_for('beranda') }}'">&larr; Kembali</button>
   <a class="btn sek kecil" href="{{ url_for('beranda') }}">Ke beranda admin</a>
   <button type="button" class="btn kecil" onclick="window.print()">Cetak / simpan PDF</button>
-  <button type="button" class="btn kecil hijau" id="btnLayar">Tampilkan di layar pelanggan</button>
-  <button type="button" class="btn kecil sek" id="btnSembunyi">Sembunyikan dari layar</button>
+  <button type="button" class="btn kecil hijau" id="btnLayar">Perlihatkan struk di layar pelanggan</button>
+  <button type="button" class="btn kecil sek" id="btnTutup">Tutup struk di layar pelanggan</button>
 </div>
 {% with msgs = get_flashed_messages(with_categories=true) %}
   {% for c, m in msgs %}<div class="flash {{ c }} noprint" style="max-width:380px;margin:0 auto 1rem">{{ m }}</div>{% endfor %}
@@ -17,11 +17,11 @@
 <script>
 btnLayar.addEventListener("click", async () => {
   const r = await fetch("{{ url_for('layar_struk') }}", {method:"POST", body:new URLSearchParams({id_p:"{{ o.id_pemesanan }}", jenis:"{{ jenis }}"})});
-  layarStatus.textContent = r.ok ? "Struk sudah tampil di layar pelanggan." : "Gagal menampilkan struk.";
+  layarStatus.textContent = r.ok ? "Struk sedang tampil di layar pelanggan." : "Gagal menampilkan struk.";
 });
-btnSembunyi.addEventListener("click", async () => {
-  const r = await fetch("{{ url_for('layar_reset') }}", { method: "POST" });
-  layarStatus.textContent = r.ok ? "Layar pelanggan dikembalikan ke daftar mobil." : "Gagal mereset layar.";
+btnTutup.addEventListener("click", async () => {
+  const r = await fetch("{{ url_for('layar_reset') }}", {method:"POST"});
+  layarStatus.textContent = r.ok ? "Struk ditutup. Layar pelanggan kembali ke daftar mobil." : "Gagal menutup struk.";
 });
 </script>
 {% endblock %}

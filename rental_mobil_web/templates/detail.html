@@ -68,8 +68,9 @@ endblock %} {% block isi %}
     class="btn hijau"
     onclick="tampilkan('{{ 'lunas' if o.id_detailTransak else 'awal' }}')"
   >
-    Tampilkan di layar pelanggan
+    Perlihatkan struk di layar pelanggan
   </button>
+  <button type="button" class="btn sek" onclick="tutupStruk()">Tutup struk di layar pelanggan</button>
   <a class="btn sek" href="{{ url_for('riwayat') }}">Ke riwayat</a>
 </p>
     Sembunyikan dari layar
@@ -87,12 +88,11 @@ endblock %} {% block isi %}
       ? "Struk sudah tampil di layar pelanggan."
       : "Gagal menampilkan struk.";
   }
-
-  async function sembunyikan() {
+  async function tutupStruk() {
     const r = await fetch("{{ url_for('layar_reset') }}", { method: "POST" });
     document.getElementById("hasil").textContent = r.ok
-      ? "Layar pelanggan dikembalikan ke daftar mobil."
-      : "Gagal mereset layar.";
+      ? "Struk ditutup. Layar pelanggan kembali ke daftar mobil."
+      : "Gagal menutup struk.";
   }
 </script>
 {% endblock %}
