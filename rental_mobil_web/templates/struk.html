@@ -7,6 +7,7 @@
   <a class="btn sek kecil" href="{{ url_for('beranda') }}">Ke beranda admin</a>
   <button type="button" class="btn kecil" onclick="window.print()">Cetak / simpan PDF</button>
   <button type="button" class="btn kecil hijau" id="btnLayar">Tampilkan di layar pelanggan</button>
+  <button type="button" class="btn kecil sek" id="btnSembunyi">Sembunyikan dari layar</button>
 </div>
 {% with msgs = get_flashed_messages(with_categories=true) %}
   {% for c, m in msgs %}<div class="flash {{ c }} noprint" style="max-width:380px;margin:0 auto 1rem">{{ m }}</div>{% endfor %}
@@ -17,6 +18,10 @@
 btnLayar.addEventListener("click", async () => {
   const r = await fetch("{{ url_for('layar_struk') }}", {method:"POST", body:new URLSearchParams({id_p:"{{ o.id_pemesanan }}", jenis:"{{ jenis }}"})});
   layarStatus.textContent = r.ok ? "Struk sudah tampil di layar pelanggan." : "Gagal menampilkan struk.";
+});
+btnSembunyi.addEventListener("click", async () => {
+  const r = await fetch("{{ url_for('layar_reset') }}", { method: "POST" });
+  layarStatus.textContent = r.ok ? "Layar pelanggan dikembalikan ke daftar mobil." : "Gagal mereset layar.";
 });
 </script>
 {% endblock %}
