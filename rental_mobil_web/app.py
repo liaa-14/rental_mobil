@@ -196,23 +196,19 @@ LEFT JOIN metode_pembayaran mpk ON mpk.id_metodePemb = tk.id_metodePemb
 @admin_required
 def beranda():
     urut = request.args.get("urut", "dekat")
+    pelanggan = (request.args.get("pelanggan") or request.args.get("q") or "").strip()
     order = {"dekat": "p.tgl_pengembalian ASC", "jauh": "p.tgl_pengembalian DESC",
              "baru": "p.tgl_order DESC, p.id_pemesanan DESC"}.get(urut, "p.tgl_pengembalian ASC")
-    where = ["tk.id_detailTransak IS NULL"]
-    args = []
-    q = (request.args.get("q") or "").strip()
-    if q:
-        where.append("c.nama_cust LIKE %s")
-        args.append(f"%{q}%")
-        
-    rows = query(BASE_ORDER + " WHERE " + " AND ".join(where) + " ORDER BY " + order, args)
+    clause, args = cari({"nama": "c.nama_cust"}, "nama", pelanggan)
+    where = "tk.id_detailTransak IS NULL" + (" AND " + clause if clause else "")
+    rows = query(BASE_ORDER + " WHERE " + where + " ORDER BY " + order, args)
     ringkas = query("""SELECT
         (SELECT COUNT(*) FROM mobil WHERE id_statusMobil='SM001') AS tersedia,
         (SELECT COUNT(*) FROM mobil WHERE id_statusMobil='SM003') AS terpakai,
         (SELECT COUNT(*) FROM pemesanan p LEFT JOIN transaksi_akhir tk ON tk.id_pemesanan=p.id_pemesanan
           WHERE tk.id_detailTransak IS NULL) AS berjalan,
         (SELECT COUNT(*) FROM transaksi_akhir) AS lunas""", one=True)
-    return render_template("beranda.html", rows=rows, urut=urut, r=ringkas)
+    return render_template("beranda.html", rows=rows, urut=urut, pelanggan=pelanggan, r=ringkas)
 
 
 @app.route("/admin/pemesanan", methods=["GET", "POST"])
@@ -281,11 +277,9 @@ def pemesanan():
                 cur.execute("UPDATE mobil SET id_statusMobil='SM003' WHERE id_mobil=%s",
                             (mobil["id_mobil"],))
             con.commit()
-            # --- TAMBAHAN: Jika metode bayar QRIS, langsung tampilkan QR di layar pelanggan ---
             pilih_mp = next((m for m in metode if m["id_metodePemb"] == f["id_metodePemb"]), None)
             if pilih_mp and is_qris(pilih_mp["metode_pembayaran"]):
-                set_layar(mode="qris", id_p=id_p, jenis="awal", nominal=pmb_awal)
-                flash(f"Pemesanan {id_p} tersimpan. QRIS otomatis tampil di layar pelanggan.", "ok")
+                flash(f"Pemesanan {id_p} tersimpan. Admin dapat menampilkan QRIS dari halaman kasir.", "ok")
             else:
                 flash(f"Pemesanan {id_p} tersimpan. Silakan terima pembayaran tunai.", "ok")
             return redirect(url_for("kasir", id_p=id_p))
@@ -343,8 +337,7 @@ def pelunasan(id_p):
             con.commit()
         finally:
             con.close()
-        set_layar(mode="struk", id_p=id_p, jenis="lunas", nominal=tagihan)
-        flash(f"Pemesanan {id_p} lunas. Struk sudah tampil di layar pelanggan.", "ok")
+        flash(f"Pemesanan {id_p} lunas. Admin dapat menampilkan struk dari halaman struk.", "ok")
         return redirect(url_for("struk", id_p=id_p, jenis="lunas"))
     return render_template("pelunasan.html", o=o, sisa=sisa, metode=metode, today=date.today(),
                            tarif=round(o["harga_sewa_hari"] * 0.10))
@@ -442,14 +435,41 @@ MOBIL_KOLOM = {"kode": "m.id_mobil", "merk": "m.merk_mobil", "tipe": "m.tipe_mob
 @admin_required
 def admin_mobil():
     if request.method == "POST":
+        f = request.form
         con = connect()
-        with con.cursor() as cur:
-            cur.execute("UPDATE mobil SET id_statusMobil=%s,id_kondisiMobil=%s WHERE id_mobil=%s",
-                        (request.form["id_statusMobil"], request.form["id_kondisiMobil"],
-                         request.form["id_mobil"]))
-        con.commit(); con.close()
-        flash("Data mobil diperbarui.", "ok")
-        return redirect(url_for("admin_mobil", kat=request.form.get("kat", ""), q=request.form.get("q", "")))
+        try:
+            with con.cursor() as cur:
+                if f.get("aksi") == "tambah":
+                    try:
+                        harga = int(f.get("harga_sewa_hari", ""))
+                    except ValueError:
+                        harga = 0
+                    if harga <= 0 or not all(f.get(k, "").strip() for k in
+                            ("merk_mobil", "tipe_mobil", "warna", "no_plat")):
+                        flash("Lengkapi data mobil dan masukkan harga sewa yang valid.", "error")
+                        return redirect(url_for("admin_mobil"))
+                    id_mobil = next_id(cur, "mobil", "id_mobil", "M")
+                    cur.execute("INSERT INTO mobil (id_mobil,merk_mobil,tipe_mobil,warna,no_plat,"
+                                "harga_sewa_hari,id_kondisiMobil,id_statusMobil) "
+                                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                                (id_mobil, f["merk_mobil"].strip(), f["tipe_mobil"].strip(),
+                                 f["warna"].strip(), f["no_plat"].strip().upper(), harga,
+                                 f["id_kondisiMobil"], f["id_statusMobil"]))
+                    pesan = f"Mobil {id_mobil} berhasil ditambahkan."
+                else:
+                    cur.execute("UPDATE mobil SET id_statusMobil=%s,id_kondisiMobil=%s WHERE id_mobil=%s",
+                                (f["id_statusMobil"], f["id_kondisiMobil"], f["id_mobil"]))
+                    pesan = "Data mobil diperbarui."
+            con.commit()
+            flash(pesan, "ok")
+        except pymysql.err.IntegrityError:
+            con.rollback()
+            flash("Nomor plat sudah digunakan atau data referensi tidak valid.", "error")
+        finally:
+            con.close()
+        if f.get("aksi") == "tambah":
+            return redirect(url_for("admin_mobil"))
+        return redirect(url_for("admin_mobil", kat=f.get("kat", ""), q=f.get("q", "")))
     clause, args = cari(MOBIL_KOLOM, request.args.get("kat"), request.args.get("q"))
     sql = ("SELECT m.* FROM mobil m LEFT JOIN status_mobil s ON s.id_statusMobil=m.id_statusMobil "
            "LEFT JOIN kondisi_mobil k ON k.id_kondisiMobil=m.id_kondisiMobil"
@@ -510,8 +530,7 @@ def kasir_terima(id_p):
     if not o:
         abort(404)
     jalankan("UPDATE transaksi_awal SET id_statusPembayaran=1 WHERE id_pemesanan=%s", (id_p,))
-    set_layar(mode="struk", id_p=id_p, jenis="awal", nominal=o["pmb_awal"])
-    flash("Pembayaran awal diterima. Struk sudah tampil di layar pelanggan.", "ok")
+    flash("Pembayaran awal diterima. Admin dapat menampilkan struk dari halaman struk.", "ok")
     return redirect(url_for("struk", id_p=id_p, jenis="awal"))
 
 

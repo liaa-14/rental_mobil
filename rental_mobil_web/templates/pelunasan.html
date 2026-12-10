@@ -40,8 +40,8 @@
     <p class="redup" id="kembalian" style="margin:.4rem 0 0"></p>
   </div>
   <div id="rowQris" hidden>
-    <p class="redup">Tekan tombol ini supaya QRIS dan nominalnya tampil otomatis di layar pelanggan. Kalau denda diubah, tekan lagi.</p>
-    <button type="button" class="btn" id="btnQr">Tampilkan QR di layar pelanggan</button>
+    <p class="redup">QRIS hanya tampil setelah admin menekan tombol berikut. Jika denda berubah, tekan lagi untuk memperbarui nominal.</p>
+    <button type="button" class="btn" id="btnQr">Perlihatkan QRIS di layar pelanggan</button>
   </div>
   <p class="redup" id="layarStatus" style="margin:.6rem 0 0"></p>
 
@@ -56,7 +56,7 @@ const SISA = {{ sisa }}, JADWAL = new Date("{{ o.tgl_pengembalian.isoformat() }}
 const rp = n => "Rp " + Math.round(n).toLocaleString("id-ID");
 const telat_ = document.getElementById("telat");
 
-async function kirimQrisOtomatis() {
+async function tampilkanQris() {
   const isQris = document.querySelector("#mp option:checked").dataset.qris === "1";
   if (!isQris) return;
   
@@ -95,7 +95,6 @@ function hitungTotal() {
   kembalian.textContent = nominal.value
     ? (k >= 0 ? "Kembalian: " + rp(k) : "Uang kurang " + rp(-k))
     : "";
-  kirimQrisOtomatis(); // Update nominal QR di layar pelanggan otomatis jika denda berubah
 }
 
 function ganti() {
@@ -103,15 +102,10 @@ function ganti() {
   rowQris.hidden = !q;
   rowCash.hidden = q;
   nominal.required = !q;
-  if (q) {
-    kirimQrisOtomatis(); // Langsung tampilkan QRIS begitu metode QRIS dipilih
-  } else {
-    fetch("{{ url_for('layar_reset') }}", { method: "POST" });
-    layarStatus.textContent = "Pembayaran tunai dipilih (layar pelanggan kembali ke daftar mobil).";
-  }
+  layarStatus.textContent = q ? "QRIS belum ditampilkan. Tekan tombol Perlihatkan QRIS saat siap." : "Pembayaran tunai dipilih.";
 }
 
-btnQr.addEventListener("click", kirimQrisOtomatis);
+btnQr.addEventListener("click", tampilkanQris);
 tgl.addEventListener("input", hitungDenda);
 tarif.addEventListener("input", hitungDenda);
 denda.addEventListener("input", hitungTotal);
