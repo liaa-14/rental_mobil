@@ -9,13 +9,17 @@
   <div class="kartu"><div class="angka">{{ r.lunas }}</div>Pemesanan lunas</div>
 </div>
 <h2>Pemesanan berjalan</h2>
-<form class="filter" method="get">
+<form class="cari" method="get">
   <div><label for="urut">Urutkan</label>
   <select id="urut" name="urut">
     <option value="dekat" {{ 'selected' if urut=='dekat' }}>Pengembalian terdekat</option>
     <option value="jauh" {{ 'selected' if urut=='jauh' }}>Pengembalian terjauh</option>
     <option value="baru" {{ 'selected' if urut=='baru' }}>Pesanan terbaru</option>
   </select></div>
+  <div class="f lebar">
+    <label for="q">Cari nama pelanggan</label>
+    <input id="q" name="q" placeholder="Ketik nama pelanggan..." value="{{ request.args.q }}">
+  </div>
   <button>Cari</button>
   {% if request.args.q %}
   <a class="btn sek" href="{{ url_for('beranda', urut=urut) }}">Reset</a>
