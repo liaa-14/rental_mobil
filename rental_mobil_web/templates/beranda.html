@@ -32,10 +32,20 @@
 <td>{{ o.merk_mobil }} {{ o.tipe_mobil }}<br><span class="redup">{{ o.no_plat }}</span></td>
 <td>{{ o.tgl_pemakaian|tgl }}</td><td>{{ o.tgl_pengembalian|tgl }}</td>
 <td>{{ o.total_akhir|rp }}</td><td>{{ o.pmb_awal|rp }}</td>
-<td><span class="lencana warn">Berjalan</span>{% if o.status_awal != 1 %}<br><span class="lencana err">Bayar awal belum diterima</span>{% endif %}</td>
-<td style="white-space:nowrap"><a class="btn kecil" href="{{ url_for('pelunasan', id_p=o.id_pemesanan) }}">Pelunasan</a>
-{% if o.status_awal != 1 %}<a class="btn kecil hijau" href="{{ url_for('kasir', id_p=o.id_pemesanan) }}">Kasir</a>
-{% else %}<a class="btn kecil sek" href="{{ url_for('struk', id_p=o.id_pemesanan, jenis='awal') }}">Struk</a>{% endif %}</td></tr>
+<td style="white-space:nowrap">
+  <a class="btn kecil" href="{{ url_for('pelunasan', id_p=o.id_pemesanan) }}">Pelunasan</a>
+  {% if o.status_awal != 1 %}
+    <a class="btn kecil hijau" href="{{ url_for('kasir', id_p=o.id_pemesanan) }}">Kasir</a>
+  {% else %}
+    <a class="btn kecil sek" href="{{ url_for('struk', id_p=o.id_pemesanan, jenis='awal') }}">Struk</a>
+  {% endif %}
+  <a class="btn kecil sek" href="{{ url_for('pemesanan_edit', id_p=o.id_pemesanan) }}">Edit</a>
+  <form method="post" action="{{ url_for('pemesanan_hapus', id_p=o.id_pemesanan) }}" style="display:inline"
+        onsubmit="return confirm('Yakin ingin menghapus pemesanan {{ o.id_pemesanan }} ({{ o.nama_cust }})? Status mobil akan kembali tersedia.')">
+    <button type="submit" class="btn kecil" style="background:var(--err);color:var(--char)">Hapus</button>
+  </form>
+</td>
+</tr>
 {% else %}<tr><td colspan="9" class="redup">{% if pelanggan %}<span class="lencana err">Nama pelanggan tidak ditemukan</span>{% else %}Belum ada pemesanan berjalan. Buat dari menu Pemesanan.{% endif %}</td></tr>
 {% endfor %}
 </table></div>

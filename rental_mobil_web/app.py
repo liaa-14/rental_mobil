@@ -302,6 +302,131 @@ def pemesanan():
     mobil = query("SELECT * FROM mobil WHERE id_statusMobil='SM001' ORDER BY merk_mobil")
     return render_template("pemesanan.html", mobil=mobil, metode=metode, today=date.today())
 
+@app.route("/admin/pemesanan/<id_p>/edit", methods=["GET", "POST"])
+@admin_required
+def pemesanan_edit(id_p):
+    o = query(BASE_ORDER + " WHERE p.id_pemesanan=%s", (id_p,), one=True)
+    if not o or o["status"] == "Lunas":
+        flash("Pemesanan tidak ditemukan atau sudah lunas sehingga tidak bisa diedit.", "error")
+        return redirect(url_for("beranda"))
+
+    metode = metode_aktif()
+    # Ambil mobil yang tersedia ATAU mobil yang saat ini sedang dipakai oleh pemesanan ini
+    mobil = query(
+        "SELECT * FROM mobil WHERE id_statusMobil='SM001' OR id_mobil=%s ORDER BY merk_mobil",
+        (o["id_mobil"],),
+    )
+
+    if request.method == "POST":
+        f = request.form
+        try:
+            tgl_pakai = date.fromisoformat(f["tgl_pemakaian"])
+            tgl_kembali = date.fromisoformat(f["tgl_pengembalian"])
+            diskon_persen = max(0.0, min(float(f.get("diskon_persen") or 0), 99.0))
+            pmb_awal = int(f["pmb_awal"])
+        except (ValueError, KeyError):
+            flash("Data tanggal, diskon, atau pembayaran awal tidak valid.", "error")
+            return redirect(url_for("pemesanan_edit", id_p=id_p))
+
+        if tgl_kembali < tgl_pakai:
+            flash("Tanggal pengembalian tidak boleh sebelum tanggal pemakaian.", "error")
+            return redirect(url_for("pemesanan_edit", id_p=id_p))
+        if f.get("id_metodePemb") not in {m["id_metodePemb"] for m in metode}:
+            flash("Metode pembayaran tidak valid.", "error")
+            return redirect(url_for("pemesanan_edit", id_p=id_p))
+
+        con = connect()
+        try:
+            with con.cursor() as cur:
+                # Pastikan mobil baru tersedia (kecuali jika tetap memakai mobil lama)
+                cur.execute(
+                    "SELECT * FROM mobil WHERE id_mobil=%s AND (id_statusMobil='SM001' OR id_mobil=%s)",
+                    (f["id_mobil"], o["id_mobil"]),
+                )
+                m_baru = cur.fetchone()
+                if not m_baru:
+                    flash("Mobil yang dipilih sudah tidak tersedia.", "error")
+                    return redirect(url_for("pemesanan_edit", id_p=id_p))
+
+                hari = max(1, (tgl_kembali - tgl_pakai).days)
+                total_awal = hari * m_baru["harga_sewa_hari"]
+                faktor = round(1 - diskon_persen / 100, 2)
+                total_akhir = round(total_awal * faktor)
+                min_awal, max_awal = math.ceil(total_akhir * 0.30), math.floor(total_akhir * 0.50)
+
+                if not (min_awal <= pmb_awal <= max_awal):
+                    flash(
+                        f"Pembayaran awal harus 30%-50% dari total: antara "
+                        f"{rupiah(min_awal)} dan {rupiah(max_awal)}.",
+                        "error",
+                    )
+                    return redirect(url_for("pemesanan_edit", id_p=id_p))
+
+                # Update data pelanggan
+                cur.execute(
+                    "UPDATE customer SET nama_cust=%s, no_telp=%s, alamat_lengkap=%s WHERE id_customer=%s",
+                    (f["nama"].strip(), digits(f["no_telp"]), f["alamat_lengkap"].strip(), o["id_customer"]),
+                )
+
+                # Jika ganti unit mobil, kembalikan status mobil lama ke Tersedia & set mobil baru ke Terpakai
+                if m_baru["id_mobil"] != o["id_mobil"]:
+                    cur.execute("UPDATE mobil SET id_statusMobil='SM001' WHERE id_mobil=%s", (o["id_mobil"],))
+                    cur.execute("UPDATE mobil SET id_statusMobil='SM003' WHERE id_mobil=%s", (m_baru["id_mobil"],))
+
+                # Update tabel pemesanan & transaksi_awal
+                cur.execute(
+                    """UPDATE pemesanan
+                       SET id_mobil=%s, tgl_pemakaian=%s, tgl_pengembalian=%s,
+                           total_awal=%s, diskon=%s, total_akhir=%s
+                       WHERE id_pemesanan=%s""",
+                    (m_baru["id_mobil"], tgl_pakai, tgl_kembali, total_awal, faktor, total_akhir, id_p),
+                )
+                cur.execute(
+                    "UPDATE transaksi_awal SET pmb_awal=%s, id_metodePemb=%s WHERE id_pemesanan=%s",
+                    (pmb_awal, f["id_metodePemb"], id_p),
+                )
+            con.commit()
+            with _lock:
+                LAYAR["v"] += 1
+            flash(f"Pemesanan {id_p} berhasil diperbarui.", "ok")
+            return redirect(url_for("beranda"))
+        except Exception as e:
+            con.rollback()
+            flash(f"Gagal memperbarui pemesanan: {e}", "error")
+            return redirect(url_for("pemesanan_edit", id_p=id_p))
+        finally:
+            con.close()
+
+    diskon_awal = round((1 - float(o["diskon"] or 1)) * 100)
+    return render_template("pemesanan_edit.html", o=o, mobil=mobil, metode=metode, diskon_awal=diskon_awal)
+
+
+@app.route("/admin/pemesanan/<id_p>/hapus", methods=["POST"])
+@admin_required
+def pemesanan_hapus(id_p):
+    o = query(BASE_ORDER + " WHERE p.id_pemesanan=%s", (id_p,), one=True)
+    if not o or o["status"] == "Lunas":
+        flash("Pemesanan tidak ditemukan atau sudah lunas sehingga tidak bisa dihapus.", "error")
+        return redirect(url_for("beranda"))
+
+    con = connect()
+    try:
+        with con.cursor() as cur:
+            # Hapus child record di transaksi_awal terlebih dahulu agar tidak melanggar Foreign Key
+            cur.execute("DELETE FROM transaksi_awal WHERE id_pemesanan=%s", (id_p,))
+            cur.execute("DELETE FROM pemesanan WHERE id_pemesanan=%s", (id_p,))
+            # Kembalikan status mobil menjadi Tersedia
+            cur.execute("UPDATE mobil SET id_statusMobil='SM001' WHERE id_mobil=%s", (o["id_mobil"],))
+        con.commit()
+        with _lock:
+            LAYAR["v"] += 1
+        flash(f"Pemesanan {id_p} dihapus dan mobil {o['merk_mobil']} {o['tipe_mobil']} kembali tersedia.", "ok")
+    except Exception as e:
+        con.rollback()
+        flash(f"Gagal menghapus pemesanan: {e}", "error")
+    finally:
+        con.close()
+    return redirect(url_for("beranda"))
 
 @app.route("/admin/pelunasan/<id_p>", methods=["GET", "POST"])
 @admin_required
